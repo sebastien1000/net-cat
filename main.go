@@ -5,12 +5,15 @@ import (
     "fmt"
 )
 
-func main() {
-    // Déclaration du flag -p
-    port := flag.String("p", "8989", "Port d'écoute du serveur")
-	verbose := flag.Bool("v", false, "Activer le mode verbose")
+var showTimestamps = true
 
-    // Analyse des flags
+func main() {
+    // Déclaration des flags
+    port := flag.String("p", "8989", "Port d'écoute du serveur")
+    verbose := flag.Bool("v", false, "Activer le mode verbose")
+    timestampsFlag := flag.Bool("timestamps", true, "Enable or disable timestamps")
+
+    // Analyse des flags (une seule fois)
     flag.Parse()
 
     // Si trop d'arguments → erreur
@@ -18,8 +21,11 @@ func main() {
         fmt.Println("[USAGE]: ./TCPChat -p <port>")
         return
     }
-	// ICI → on utilise verbose 
-	SetVerbose(*verbose)
-    // Lancer le serveur avec le port choisi
+
+    // Appliquer les flags
+    SetVerbose(*verbose)
+    showTimestamps = *timestampsFlag
+
+    // Lancer le serveur
     startServer(*port)
 }
