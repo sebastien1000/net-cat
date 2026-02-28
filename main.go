@@ -18,7 +18,8 @@ func main() {
         fmt.Println("[USAGE]: ./TCPChat -p <port>")
         return
     }
-
+	// ICI → on utilise verbose 
+	SetVerbose(*verbose)
     // Lancer le serveur avec le port choisi
     startServer(*port)
 }

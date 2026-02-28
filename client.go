@@ -86,6 +86,9 @@ func handleClient(conn net.Conn) {
 	clients = append(clients, conn)
 	addClientToRoom("general", conn)
 
+	logVerbose(name + " a rejoint le salon general")
+
+
 	clientsMu.Unlock()
 
 	historyMu.Lock()
@@ -160,6 +163,9 @@ fmt.Fprintf(conn, "%s@%s: ", name, roomName)
 			name = newName
 
 			broadcast(conn, oldName+" s'appelle maintenant "+newName)
+
+			logVerbose(oldName + " a changé son pseudo en " + newName)
+
 
 			room := getRoomOfClient(conn)
 roomName := "?"
