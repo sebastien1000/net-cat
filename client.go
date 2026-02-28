@@ -276,6 +276,8 @@ fmt.Fprintf(conn, "\n%s@%s: ", name, roomName)
 			oldRoom := getRoomOfClient(conn)
 			if oldRoom != nil {
 				broadcast(conn, name+" a quitté le salon "+oldRoom.Name)
+				logVerbose(name + " a quitté le salon " + oldRoom.Name)
+
 			}
 
 			// Retirer le client de son salon actuel
@@ -285,6 +287,8 @@ fmt.Fprintf(conn, "\n%s@%s: ", name, roomName)
 			targetRoom.Clients = append(targetRoom.Clients, conn)
 
 			broadcast(conn, name+" a rejoint le salon "+roomName)
+			logVerbose(name + " a rejoint le salon " + roomName)
+
 
 			fmt.Fprintln(conn, "Vous avez rejoint le salon :", roomName)
 			fmt.Fprintln(conn)
