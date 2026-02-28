@@ -225,7 +225,8 @@ if strings.HasPrefix(message, "/msg ") {
     continue
 }
     
-		broadcast("[" + time.Now().Format("2006-01-02 15:04:05") + "][" + name + "]:" + message)
+		broadcast("[" + time.Now().Format("02/01/2006 15:04") + "][" + name + "] " + message)
+
 	}
 	clientsMu.Lock()
 	for i, c := range clients {
