@@ -8,6 +8,7 @@ import (
 func main() {
     // Déclaration du flag -p
     port := flag.String("p", "8989", "Port d'écoute du serveur")
+	verbose := flag.Bool("v", false, "Activer le mode verbose")
 
     // Analyse des flags
     flag.Parse()

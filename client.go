@@ -52,6 +52,8 @@ func handleClient(conn net.Conn) {
 		nameInput, _ := reader.ReadString('\n')
 		name = strings.TrimSpace(nameInput)
 
+	logVerbose(name + " a choisi son nom")
+
 		if name == "" {
 			fmt.Fprintln(conn, "Le nom ne peut pas être vide.")
 			continue
