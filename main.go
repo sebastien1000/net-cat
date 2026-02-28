@@ -1,21 +1,23 @@
 package main
 
 import (
+    "flag"
     "fmt"
-    "os"
 )
 
 func main() {
-    if len(os.Args) > 2 {
-        fmt.Println("[USAGE]: ./TCPChat $port")
+    // Déclaration du flag -p
+    port := flag.String("p", "8989", "Port d'écoute du serveur")
+
+    // Analyse des flags
+    flag.Parse()
+
+    // Si trop d'arguments → erreur
+    if flag.NArg() > 0 {
+        fmt.Println("[USAGE]: ./TCPChat -p <port>")
         return
     }
 
-    port := "8989"
-
-    if len(os.Args) == 2 {
-        port = os.Args[1]
-    }
-
-    startServer(port)
+    // Lancer le serveur avec le port choisi
+    startServer(*port)
 }
