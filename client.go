@@ -81,6 +81,7 @@ func handleClient(conn net.Conn) {
 
     clientsMu.Lock()
     clients = append(clients, conn)
+	addClientToRoom("general", conn)
     clientsMu.Unlock()
 
     historyMu.Lock()
@@ -89,7 +90,7 @@ func handleClient(conn net.Conn) {
     }
     historyMu.Unlock()
 
-    broadcast(name + " a rejoint le chat...")
+    broadcast(conn, name + " a rejoint le chat...")
 
     for {
         message, err := reader.ReadString('\n')
@@ -102,7 +103,7 @@ func handleClient(conn net.Conn) {
         }
 
         if message == "/quit" {
-            broadcast(name + " a quitté le chat...")
+            broadcast(conn, name + " a quitté le chat...")
             break
         }
 
@@ -146,7 +147,7 @@ func handleClient(conn net.Conn) {
             oldName := name
             name = newName
 
-            broadcast(oldName + " s'appelle maintenant " + newName)
+            broadcast(conn, oldName + " s'appelle maintenant " + newName)
             continue
         }
 
@@ -193,7 +194,7 @@ func handleClient(conn net.Conn) {
             continue
         }
 
-        broadcast("[" + time.Now().Format("02/01/2006 15:04") + "][" + name + "] " + message)
+        broadcast(conn, "[" + time.Now().Format("02/01/2006 15:04") + "][" + name + "] " + message)
     }
 
     clientsMu.Lock()

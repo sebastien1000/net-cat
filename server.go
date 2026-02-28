@@ -6,6 +6,11 @@ import (
     "os"
     "sync"
 )
+type Room struct {
+    Name    string
+    Clients []net.Conn
+}
+
 
 var (
     clients   []net.Conn
@@ -16,7 +21,10 @@ var (
 
     history   []string
     historyMu sync.Mutex
+
 )
+var rooms []Room
+
 
 func startServer(port string) {
     listener, err := net.Listen("tcp", ":"+port)
@@ -24,9 +32,12 @@ func startServer(port string) {
         fmt.Println("Erreur:", err)
         os.Exit(1)
     }
+
     defer listener.Close()
 
     fmt.Println("Écoute sur le port:" + port)
+	rooms = append(rooms, Room{Name: "general"})
+
 
     for {
         conn, err := listener.Accept()

@@ -5,16 +5,19 @@ import (
     "net"
 )
 
-func broadcast(message string) {
+func broadcast(sender net.Conn, message string) {
     historyMu.Lock()
     history = append(history, message)
     historyMu.Unlock()
 
-    clientsMu.Lock()
-    for _, client := range clients {
+    room := getRoomOfClient(sender)
+    if room == nil {
+        return
+    }
+
+    for _, client := range room.Clients {
         fmt.Fprintln(client, message)
     }
-    clientsMu.Unlock()
 }
 
 func getConnByName(target string) net.Conn {
@@ -26,6 +29,24 @@ func getConnByName(target string) net.Conn {
     for i, n := range names {
         if n == target {
             return clients[i]
+        }
+    }
+    return nil
+}
+func addClientToRoom(roomName string, conn net.Conn) {
+    for i := range rooms {
+        if rooms[i].Name == roomName {
+            rooms[i].Clients = append(rooms[i].Clients, conn)
+            return
+        }
+    }
+}
+func getRoomOfClient(conn net.Conn) *Room {
+    for i := range rooms {
+        for _, c := range rooms[i].Clients {
+            if c == conn {
+                return &rooms[i]
+            }
         }
     }
     return nil
