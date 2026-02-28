@@ -45,7 +45,7 @@ func startServer(port string, maxClients int) {
 		}
 
 		clientsMu.Lock()
-		if len(clients) >= 10 {
+		if len(clients) >= maxClients {
 			clientsMu.Unlock()
 			fmt.Fprintln(conn, "Le serveur est saturé. Veuillez réessayer plus tard.")
 			conn.Close()
