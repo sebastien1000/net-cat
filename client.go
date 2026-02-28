@@ -338,6 +338,25 @@ if message == "/whoami" {
     fmt.Fprintln(conn)
     continue
 }
+if message == "/list" {
+    room := getRoomOfClient(conn)
+    if room == nil {
+        fmt.Fprintln(conn, "Erreur : vous n'êtes dans aucun salon.")
+        fmt.Fprintln(conn)
+        continue
+    }
+
+    fmt.Fprintf(conn, "[USERS DANS %s]:\n", room.Name)
+    fmt.Fprintln(conn)
+
+    for _, c := range room.Clients {
+        user := getNameByConn(c)
+        fmt.Fprintf(conn, "- %s\n", user)
+    }
+
+    fmt.Fprintln(conn)
+    continue
+}
 
 		broadcast(conn, "["+time.Now().Format("02/01/2006 15:04")+"]["+name+"] "+message)
 	}
@@ -361,4 +380,18 @@ if message == "/whoami" {
 	namesMu.Unlock()
 
 	conn.Close()
+}
+func getNameByConn(conn net.Conn) string {
+    clientsMu.Lock()
+    namesMu.Lock()
+
+    defer clientsMu.Unlock()
+    defer namesMu.Unlock()
+
+    for i, c := range clients {
+        if c == conn {
+            return names[i]
+        }
+    }
+    return ""
 }
