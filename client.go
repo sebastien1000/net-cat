@@ -230,12 +230,20 @@ if strings.HasPrefix(message, "/join ") {
         fmt.Fprintln(conn, "Ce salon n'existe pas.")
         continue
     }
+oldRoom := getRoomOfClient(conn)
+if oldRoom != nil {
+    broadcast(conn, name+" a quitté le salon "+oldRoom.Name)
+}
 
     // Retirer le client de son salon actuel
     removeClientFromRoom(conn)
 
-    // Ajouter dans le nouveau salon
+// Ajouter dans le nouveau salon
     targetRoom.Clients = append(targetRoom.Clients, conn)
+	
+	broadcast(conn, name+" a rejoint le salon "+roomName)
+
+    
 
     fmt.Fprintln(conn, "Vous avez rejoint le salon :", roomName)
     continue
