@@ -58,6 +58,7 @@ func startServer(port string) {
 	}
 }
 var verboseMode bool
+var logFile *os.File
 
 func SetVerbose(v bool) {
     verboseMode = v
@@ -67,4 +68,14 @@ func logVerbose(msg string) {
     if verboseMode {
         fmt.Println("[INFO]", msg)
     }
+	if logFile != nil { 
+		logFile.WriteString(msg + "\n") }
+}
+func InitLogFile(path string) {
+    f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+    if err != nil {
+        fmt.Println("Erreur ouverture fichier log:", err)
+        return
+    }
+    logFile = f
 }
