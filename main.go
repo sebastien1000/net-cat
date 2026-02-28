@@ -6,26 +6,26 @@ import (
 	"net"
 	"os"
 	"strings"
-	"time"
 	"sync"
+	"time"
 )
 
-var( 
-	clients []net.Conn
+var (
+	clients   []net.Conn
 	clientsMu sync.Mutex
 )
 var (
-    history []string
-    historyMu sync.Mutex
+	history   []string
+	historyMu sync.Mutex
 )
 var (
-	names []string
+	names   []string
 	namesMu sync.Mutex
 )
 
 func broadcast(message string) {
-	
-	historyMu.Lock() 
+
+	historyMu.Lock()
 	history = append(history, message)
 	historyMu.Unlock()
 
@@ -70,56 +70,54 @@ func handleClient(conn net.Conn) {
 	fmt.Fprintln(conn, "\\____   )MMMMMP|   .'")
 	time.Sleep(150 * time.Millisecond)
 	fmt.Fprintln(conn, "     `-'       `--'")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprint(conn, "[ENTER YOUR NAME]: ")
 
 	reader := bufio.NewReader(conn)
 
-var name string
+	var name string
 
-for {
-    fmt.Fprint(conn, "[ENTER YOUR NAME]: ")
-    nameInput, _ := reader.ReadString('\n')
-    name = strings.TrimSpace(nameInput)
+	for {
+		fmt.Fprint(conn, "[ENTER YOUR NAME]: ")
+		nameInput, _ := reader.ReadString('\n')
+		name = strings.TrimSpace(nameInput)
 
-    if name == "" {
-        fmt.Fprintln(conn, "Le nom ne peut pas être vide.")
-        continue
-    }
+		if name == "" {
+			fmt.Fprintln(conn, "Le nom ne peut pas être vide.")
+			continue
+		}
 
-    // Vérification du doublon
-    namesMu.Lock()
-    exists := false
-    for _, n := range names {
-        if n == name {
-            exists = true
-            break
-        }
-    }
-    namesMu.Unlock()
+		// Vérification du doublon
+		namesMu.Lock()
+		exists := false
+		for _, n := range names {
+			if n == name {
+				exists = true
+				break
+			}
+		}
+		namesMu.Unlock()
 
-    if exists {
-        fmt.Fprintln(conn, "Ce nom existe déjà, veuillez en entrer un nouveau.")
-        continue
-    }
+		if exists {
+			fmt.Fprintln(conn, "Ce nom existe déjà, veuillez en entrer un nouveau.")
+			continue
+		}
 
-    // Ajout du nom dans la liste
-    namesMu.Lock()
-    names = append(names, name)
-    namesMu.Unlock()
+		// Ajout du nom dans la liste
+		namesMu.Lock()
+		names = append(names, name)
+		namesMu.Unlock()
 
-    break
-}
+		break
+	}
 
-	clientsMu.Lock() 
-	clients = append(clients, conn) 
+	clientsMu.Lock()
+	clients = append(clients, conn)
 	clientsMu.Unlock()
 
 	historyMu.Lock()
-for _, msg := range history {
-    fmt.Fprintln(conn, msg)
-}
-historyMu.Unlock()
+	for _, msg := range history {
+		fmt.Fprintln(conn, msg)
+	}
+	historyMu.Unlock()
 
 	broadcast(name + " a rejoint le chat...")
 
@@ -132,39 +130,51 @@ historyMu.Unlock()
 		if message == "" {
 			continue
 		}
+
+		if message == "/users" {
+			fmt.Fprintln(conn, "[USERS CONNECTÉS]:")
+
+			namesMu.Lock()
+			for _, n := range names {
+				fmt.Fprintln(conn, "- "+n)
+			}
+			namesMu.Unlock()
+
+			continue
+		}
+
 		broadcast("[" + time.Now().Format("2006-01-02 15:04:05") + "][" + name + "]:" + message)
 	}
 	clientsMu.Lock()
-for i, c := range clients {
-    if c == conn {
-        clients = append(clients[:i], clients[i+1:]...)
-        break
-    }
-}
+	for i, c := range clients {
+		if c == conn {
+			clients = append(clients[:i], clients[i+1:]...)
+			break
+		}
+	}
 	clientsMu.Unlock()
 
 	namesMu.Lock()
-for i, n := range names {
-    if n == name {
-        names = append(names[:i], names[i+1:]...)
-        break
-    }
-}
+	for i, n := range names {
+		if n == name {
+			names = append(names[:i], names[i+1:]...)
+			break
+		}
+	}
 	namesMu.Unlock()
-
 
 	broadcast(name + " a quitté le chat...")
 }
 
 func main() {
-	if len(os.Args) > 2 { 
+	if len(os.Args) > 2 {
 		fmt.Println("[USAGE]: ./TCPChat $port")
-		return 
+		return
 	}
 	port := "8989"
 
-	if len(os.Args) == 2 { 
-		port = os.Args[1] 
+	if len(os.Args) == 2 {
+		port = os.Args[1]
 	}
 
 	listener, err := net.Listen("tcp", ":"+port)
@@ -183,14 +193,14 @@ func main() {
 			continue
 		}
 		clientsMu.Lock()
-		if len(clients) >=10{
+		if len(clients) >= 10 {
 			clientsMu.Unlock()
 			fmt.Fprintln(conn, "Le serveur est saturé. Veuillez réessayer plus tard.")
 			conn.Close()
 			continue
 		}
 		clientsMu.Unlock()
-		
+
 		fmt.Println("Nouveau client connecté!", conn.RemoteAddr())
 		go handleClient(conn)
 	}
