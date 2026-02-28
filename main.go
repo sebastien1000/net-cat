@@ -130,6 +130,52 @@ func handleClient(conn net.Conn) {
 		if message == "" {
 			continue
 		}
+if strings.HasPrefix(message, "/nick ") {
+    parts := strings.SplitN(message, " ", 2)
+    if len(parts) < 2 {
+        fmt.Fprintln(conn, "Usage: /nick NouveauNom")
+        continue
+    }
+    newName := strings.TrimSpace(parts[1])
+
+if newName == "" {
+    fmt.Fprintln(conn, "Le nom ne peut pas être vide.")
+    continue
+}
+namesMu.Lock()
+exists := false
+for _, n := range names {
+    if n == newName {
+        exists = true
+        break
+    }
+}
+namesMu.Unlock()
+
+if exists {
+    fmt.Fprintln(conn, "Ce nom existe déjà.")
+    continue
+}
+    // Mise à jour du nom dans la liste globale
+    namesMu.Lock()
+    for i, n := range names {
+        if n == name {
+            names[i] = newName
+            break
+        }
+    }
+    namesMu.Unlock()
+
+    // Mise à jour du nom local
+    oldName := name
+    name = newName
+
+    // Broadcast du changement
+    broadcast(oldName + " s'appelle maintenant " + newName)
+
+    continue
+} // <-- fermeture du if /nick
+
 
 		if message == "/users" {
 			fmt.Fprintln(conn, "[USERS CONNECTÉS]:")
