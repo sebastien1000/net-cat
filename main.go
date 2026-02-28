@@ -194,6 +194,15 @@ if exists {
 
 			continue
 		}
+		if message == "/help" {
+    fmt.Fprintln(conn, "Commandes disponibles :")
+    fmt.Fprintln(conn, "/users - Liste des utilisateurs connectés")
+    fmt.Fprintln(conn, "/nick <nouveau_nom> - Changer de pseudo")
+    fmt.Fprintln(conn, "/quit - Quitter le chat")
+    fmt.Fprintln(conn, "/help - Afficher cette aide")
+    continue
+}
+
 
 		broadcast("[" + time.Now().Format("2006-01-02 15:04:05") + "][" + name + "]:" + message)
 	}
@@ -214,7 +223,7 @@ if exists {
 		}
 	}
 		namesMu.Unlock()
-		
+
 		conn.Close()
 }
 
