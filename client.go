@@ -162,6 +162,15 @@ func handleClient(conn net.Conn) {
 
             continue
         }
+		if message == "/rooms" {
+    		fmt.Fprintln(conn, "[SALONS DISPONIBLES]:")
+
+    	for _, room := range rooms {
+        	fmt.Fprintln(conn, "- "+room.Name)
+    }
+
+    continue
+}
 
         if message == "/help" {
             fmt.Fprintln(conn, "Commandes disponibles :")
