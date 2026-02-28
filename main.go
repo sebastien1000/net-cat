@@ -12,14 +12,11 @@ func main() {
     port := flag.String("p", "8989", "Port d'écoute du serveur")
     verbose := flag.Bool("v", false, "Activer le mode verbose")
     timestampsFlag := flag.Bool("timestamps", true, "Enable or disable timestamps")
-	logfile := flag.String("logfile", "", "Write verbose logs to a file")
+    logfile := flag.String("logfile", "", "Write verbose logs to a file")
+	maxClients := flag.Int("maxclients", 10, "Maximum number of simultaneous clients")
 
     // Analyse des flags (une seule fois)
     flag.Parse()
-
-	if *logfile != "" {
-    InitLogFile(*logfile)
-}
 
     // Si trop d'arguments → erreur
     if flag.NArg() > 0 {
@@ -31,6 +28,12 @@ func main() {
     SetVerbose(*verbose)
     showTimestamps = *timestampsFlag
 
+    // Initialiser le fichier de log si demandé
+    if *logfile != "" {
+        InitLogFile(*logfile)
+    }
+
     // Lancer le serveur
-    startServer(*port)
+    startServer(*port, *maxClients)
+
 }

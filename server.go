@@ -24,7 +24,8 @@ var (
 )
 var rooms []Room
 
-func startServer(port string) {
+func startServer(port string, maxClients int) {
+
 	listener, err := net.Listen("tcp", ":"+port)
 	if err != nil {
 		fmt.Println("Erreur:", err)
