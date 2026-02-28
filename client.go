@@ -391,6 +391,9 @@ if message == "/list" {
 	}
 	namesMu.Unlock()
 
+	logVerbose(name + " s'est déconnecté")
+
+
 	conn.Close()
 }
 func getNameByConn(conn net.Conn) string {
