@@ -172,6 +172,75 @@ func handleClient(conn net.Conn) {
     continue
 }
 
+if strings.HasPrefix(message, "/create ") {
+    parts := strings.SplitN(message, " ", 2)
+    if len(parts) < 2 {
+        fmt.Fprintln(conn, "Usage: /create <nom_du_salon>")
+        continue
+    }
+
+    roomName := strings.TrimSpace(parts[1])
+    if roomName == "" {
+        fmt.Fprintln(conn, "Le nom du salon ne peut pas être vide.")
+        continue
+    }
+
+    // Vérifier si le salon existe déjà
+    exists := false
+    for _, room := range rooms {
+        if room.Name == roomName {
+            exists = true
+            break
+        }
+    }
+
+    if exists {
+        fmt.Fprintln(conn, "Un salon avec ce nom existe déjà.")
+        continue
+    }
+
+    // Créer le salon
+    rooms = append(rooms, Room{Name: roomName})
+    fmt.Fprintln(conn, "Salon créé :", roomName)
+    continue
+}
+if strings.HasPrefix(message, "/join ") {
+    parts := strings.SplitN(message, " ", 2)
+    if len(parts) < 2 {
+        fmt.Fprintln(conn, "Usage: /join <nom_du_salon>")
+        continue
+    }
+
+    roomName := strings.TrimSpace(parts[1])
+    if roomName == "" {
+        fmt.Fprintln(conn, "Le nom du salon ne peut pas être vide.")
+        continue
+    }
+
+    // Vérifier si le salon existe
+    var targetRoom *Room
+    for i := range rooms {
+        if rooms[i].Name == roomName {
+            targetRoom = &rooms[i]
+            break
+        }
+    }
+
+    if targetRoom == nil {
+        fmt.Fprintln(conn, "Ce salon n'existe pas.")
+        continue
+    }
+
+    // Retirer le client de son salon actuel
+    removeClientFromRoom(conn)
+
+    // Ajouter dans le nouveau salon
+    targetRoom.Clients = append(targetRoom.Clients, conn)
+
+    fmt.Fprintln(conn, "Vous avez rejoint le salon :", roomName)
+    continue
+}
+
         if message == "/help" {
             fmt.Fprintln(conn, "Commandes disponibles :")
             fmt.Fprintln(conn, "/users - Liste des utilisateurs connectés")

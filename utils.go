@@ -51,3 +51,13 @@ func getRoomOfClient(conn net.Conn) *Room {
     }
     return nil
 }
+func removeClientFromRoom(conn net.Conn) {
+    for i := range rooms {
+        for j, c := range rooms[i].Clients {
+            if c == conn {
+                rooms[i].Clients = append(rooms[i].Clients[:j], rooms[i].Clients[j+1:]...)
+                return
+            }
+        }
+    }
+}
