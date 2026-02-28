@@ -130,6 +130,12 @@ func handleClient(conn net.Conn) {
 		if message == "" {
 			continue
 		}
+
+		if message == "/quit" {
+    broadcast(name + " a quitté le chat...")
+    break
+}
+
 if strings.HasPrefix(message, "/nick ") {
     parts := strings.SplitN(message, " ", 2)
     if len(parts) < 2 {
@@ -207,9 +213,9 @@ if exists {
 			break
 		}
 	}
-	namesMu.Unlock()
-
-	broadcast(name + " a quitté le chat...")
+		namesMu.Unlock()
+		
+		conn.Close()
 }
 
 func main() {
