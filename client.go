@@ -327,6 +327,18 @@ fmt.Fprintf(conn, "\n%s@%s: ", name, roomName)
 			continue
 		}
 
+if message == "/whoami" {
+    room := getRoomOfClient(conn)
+    roomName := "?"
+    if room != nil {
+        roomName = room.Name
+    }
+
+    fmt.Fprintf(conn, "Vous êtes %s dans le salon %s.\n", name, roomName)
+    fmt.Fprintln(conn)
+    continue
+}
+
 		broadcast(conn, "["+time.Now().Format("02/01/2006 15:04")+"]["+name+"] "+message)
 	}
 
