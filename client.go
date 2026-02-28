@@ -95,6 +95,14 @@ func handleClient(conn net.Conn) {
 	broadcast(conn, name+" a rejoint le chat...")
 
 	for {
+		room := getRoomOfClient(conn)
+roomName := "?"
+if room != nil {
+    roomName = room.Name
+}
+fmt.Fprintln(conn)
+fmt.Fprintf(conn, "%s@%s: ", name, roomName)
+
 		message, err := reader.ReadString('\n')
 		if err != nil {
 			break
@@ -150,11 +158,22 @@ func handleClient(conn net.Conn) {
 			name = newName
 
 			broadcast(conn, oldName+" s'appelle maintenant "+newName)
+
+			room := getRoomOfClient(conn)
+roomName := "?"
+if room != nil {
+    roomName = room.Name
+}
+
+fmt.Fprintf(conn, "\n%s@%s: ", name, roomName)
+
 			continue
 		}
 
 		if message == "/users" {
     fmt.Fprintln(conn, "[USERS CONNECTÉS]:")
+	fmt.Fprintln(conn)
+
 
     namesMu.Lock()
     clientsMu.Lock()
@@ -176,6 +195,8 @@ func handleClient(conn net.Conn) {
 
 		if message == "/rooms" {
 			fmt.Fprintln(conn, "[SALONS DISPONIBLES]:")
+			fmt.Fprintln(conn)
+
 
 			for _, room := range rooms {
 				fmt.Fprintln(conn, "- "+room.Name)
@@ -214,6 +235,8 @@ func handleClient(conn net.Conn) {
 			// Créer le salon
 			rooms = append(rooms, Room{Name: roomName})
 			fmt.Fprintln(conn, "Salon créé :", roomName)
+			fmt.Fprintln(conn)
+
 			continue
 		}
 		if strings.HasPrefix(message, "/join ") {
@@ -256,6 +279,8 @@ func handleClient(conn net.Conn) {
 			broadcast(conn, name+" a rejoint le salon "+roomName)
 
 			fmt.Fprintln(conn, "Vous avez rejoint le salon :", roomName)
+			fmt.Fprintln(conn)
+
 			continue
 		}
 		if message == "/leave" {
@@ -266,6 +291,8 @@ func handleClient(conn net.Conn) {
 			addClientToRoom("general", conn)
 
 			fmt.Fprintln(conn, "Vous êtes revenu dans le salon general.")
+			fmt.Fprintln(conn)
+
 			continue
 		}
 
