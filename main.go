@@ -136,6 +136,7 @@ func handleClient(conn net.Conn) {
     break
 }
 
+
 if strings.HasPrefix(message, "/nick ") {
     parts := strings.SplitN(message, " ", 2)
     if len(parts) < 2 {
@@ -202,8 +203,28 @@ if exists {
     fmt.Fprintln(conn, "/help - Afficher cette aide")
     continue
 }
+if strings.HasPrefix(message, "/msg ") {
+    parts := strings.SplitN(message, " ", 3)
+    if len(parts) < 3 {
+        fmt.Fprintln(conn, "Usage: /msg <user> <message>")
+        continue
+    }
 
+    target := parts[1]
+    privateMsg := parts[2]
 
+    targetConn := getConnByName(target)
+    if targetConn == nil {
+        fmt.Fprintln(conn, "Utilisateur introuvable :", target)
+        continue
+    }
+
+    fmt.Fprintln(targetConn, "[MP de "+name+"] "+privateMsg)
+    fmt.Fprintln(conn, "[MP à "+target+"] "+privateMsg)
+
+    continue
+}
+    
 		broadcast("[" + time.Now().Format("2006-01-02 15:04:05") + "][" + name + "]:" + message)
 	}
 	clientsMu.Lock()
@@ -225,6 +246,19 @@ if exists {
 		namesMu.Unlock()
 
 		conn.Close()
+}
+func getConnByName(target string) net.Conn {
+    namesMu.Lock()
+    clientsMu.Lock()
+    defer namesMu.Unlock()
+    defer clientsMu.Unlock()
+
+    for i, n := range names {
+        if n == target {
+            return clients[i]
+        }
+    }
+    return nil
 }
 
 func main() {
