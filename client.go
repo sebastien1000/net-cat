@@ -240,6 +240,17 @@ if strings.HasPrefix(message, "/join ") {
     fmt.Fprintln(conn, "Vous avez rejoint le salon :", roomName)
     continue
 }
+if message == "/leave" {
+    // Retirer du salon actuel
+    removeClientFromRoom(conn)
+
+    // Revenir dans "general"
+    addClientToRoom("general", conn)
+
+    fmt.Fprintln(conn, "Vous êtes revenu dans le salon general.")
+    continue
+}
+
 
         if message == "/help" {
             fmt.Fprintln(conn, "Commandes disponibles :")
