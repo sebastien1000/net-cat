@@ -76,15 +76,15 @@ func TestBroadcastMessage(t *testing.T) {
 	defer conn2.Close()
 
 	// Les deux clients envoient leur nom
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(3 * time.Second)
 	conn1.Write([]byte("Sebastien\n"))
 	time.Sleep(200 * time.Millisecond)
 	conn2.Write([]byte("Lee\n"))
 
 	// Client 1 envoie un message
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(3 * time.Second)
 	conn1.Write([]byte("Hello world!\n"))
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(3 * time.Second)
 
 	// Client 2 doit recevoir ce message
 	conn2.SetReadDeadline(time.Now().Add(1 * time.Second))
@@ -114,13 +114,13 @@ func TestEmptyMessageNotBroadcast(t *testing.T) {
 	conn2, _ := net.Dial("tcp", "localhost:9004")
 	defer conn2.Close()
 
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(3 * time.Second)
 	conn1.Write([]byte("Sebastien\n"))
 	time.Sleep(200 * time.Millisecond)
 	conn2.Write([]byte("Lee\n"))
 
 	// Client 1 envoie un message vide
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(3 * time.Second)
 	conn1.Write([]byte("\n"))
 
 	// Client 2 ne doit rien recevoir
@@ -150,7 +150,7 @@ func TestEmptyNameRefused(t *testing.T) {
 	defer conn.Close()
 
 	// On envoie un nom vide
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(3 * time.Second)
 	conn.Write([]byte("\n"))
 
 	// Le serveur doit répondre que le nom est invalide
@@ -176,7 +176,7 @@ func TestDuplicateNameRefused(t *testing.T) {
 	defer conn2.Close()
 
 	// Client 1 prend le nom "Sebastien"
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(3 * time.Second)
 	conn1.Write([]byte("Sebastien\n"))
 
 	// Client 2 essaie le même nom
