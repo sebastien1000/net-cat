@@ -8,22 +8,24 @@ import (
 	"time"
 )
 
+type Client struct {
+	Conn net.Conn
+	Name string
+	Room string
+}
+
 type Room struct {
-	Name    string
-	Clients []net.Conn
+	Name string
 }
 
 var (
-	clients   []net.Conn
+	clients   []Client
 	clientsMu sync.Mutex
-
-	names   []string
-	namesMu sync.Mutex
 
 	history   []string
 	historyMu sync.Mutex
 
-	rooms []Room
+	rooms   []Room
 	roomsMu sync.Mutex
 
 	verboseMode   bool
@@ -85,6 +87,10 @@ func startServer(port string, maxClients int) {
 			conn.Close()
 			continue
 		}
+		clients = append(clients, Client{
+			Conn: conn, Name: "",
+			Room: "general",
+		})
 		clientsMu.Unlock()
 
 		LogEvent("Nouveau client connecté : " + conn.RemoteAddr().String())
@@ -92,66 +98,51 @@ func startServer(port string, maxClients int) {
 		go handleClient(conn)
 	}
 }
-func addClientToRoom(roomName string, conn net.Conn) {
-    roomsMu.Lock()
-    defer roomsMu.Unlock()
 
-    for i := range rooms {
-        if rooms[i].Name == roomName {
-            rooms[i].Clients = append(rooms[i].Clients, conn)
-            return
-        }
-    }
-}
-func removeClientFromRoom(conn net.Conn) {
-    roomsMu.Lock()
-    defer roomsMu.Unlock()
+func setClientRoom(conn net.Conn, roomName string) {
+	clientsMu.Lock()
+	defer clientsMu.Unlock()
 
-    for i := range rooms {
-        for j, c := range rooms[i].Clients {
-            if c == conn {
-                rooms[i].Clients = append(rooms[i].Clients[:j], rooms[i].Clients[j+1:]...)
-                return
-            }
-        }
-    }
+	for i := range clients {
+		if clients[i].Conn == conn {
+			clients[i].Room = roomName
+			return
+		}
+	}
 }
-func getRoomOfClient(conn net.Conn) *Room {
-    roomsMu.Lock()
-    defer roomsMu.Unlock()
 
-    for i := range rooms {
-        for _, c := range rooms[i].Clients {
-            if c == conn {
-                return &rooms[i]
-            }
-        }
-    }
-    return nil
+func getClientRoom(conn net.Conn) string {
+	clientsMu.Lock()
+	defer clientsMu.Unlock()
+
+	for _, c := range clients {
+		if c.Conn == conn {
+			return c.Room
+		}
+	}
+	return "general"
 }
+
 func getConnByName(name string) net.Conn {
-    namesMu.Lock()
-    clientsMu.Lock()
-    defer namesMu.Unlock()
-    defer clientsMu.Unlock()
+	clientsMu.Lock()
+	defer clientsMu.Unlock()
 
-    for i, n := range names {
-        if n == name {
-            return clients[i]
-        }
-    }
-    return nil
+	for _, c := range clients {
+		if c.Name == name {
+			return c.Conn
+		}
+	}
+	return nil
 }
-func getNameByConn(conn net.Conn) string {
-    clientsMu.Lock()
-    namesMu.Lock()
-    defer clientsMu.Unlock()
-    defer namesMu.Unlock()
 
-    for i, c := range clients {
-        if c == conn {
-            return names[i]
-        }
-    }
-    return ""
+func getNameByConn(conn net.Conn) string {
+	clientsMu.Lock()
+	defer clientsMu.Unlock()
+
+	for _, c := range clients {
+		if c.Conn == conn {
+			return c.Name
+		}
+	}
+	return ""
 }

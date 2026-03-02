@@ -59,35 +59,43 @@ func handleClient(conn net.Conn) {
 			continue
 		}
 
-		namesMu.Lock()
+		clientsMu.Lock()
 		exists := false
-		for _, n := range names {
-			if n == name {
+		for _, c := range clients {
+			if c.Name == name {
 				exists = true
 				break
 			}
 		}
-		namesMu.Unlock()
+		clientsMu.Unlock()
 
 		if exists {
 			fmt.Fprintln(conn, "Ce nom existe déjà, veuillez en entrer un nouveau.")
 			continue
 		}
 
-		namesMu.Lock()
-		names = append(names, name)
-		namesMu.Unlock()
-
 		break
 	}
 
+	// clientsMu.Lock()
+
+	// clients = append(clients, Client{
+	// 	Conn: conn,
+	// 	Name: name,
+	// 	Room: "general",
+	// })
+
+	// LogEvent(name + " a rejoint le salon general")
+
+	// clientsMu.Unlock()
 	clientsMu.Lock()
-
-	clients = append(clients, conn)
-	addClientToRoom("general", conn)
-
+	for i := range clients {
+		if clients[i].Conn == conn {
+			clients[i].Name = name
+			break
+		}
+	}
 	LogEvent(name + " a rejoint le salon general")
-
 	clientsMu.Unlock()
 
 	historyMu.Lock()
@@ -99,11 +107,7 @@ func handleClient(conn net.Conn) {
 	broadcast(conn, name+" a rejoint le chat...")
 
 	for {
-		room := getRoomOfClient(conn)
-		roomName := "?"
-		if room != nil {
-			roomName = room.Name
-		}
+		roomName := getClientRoom(conn)
 		fmt.Fprintln(conn)
 		fmt.Fprintf(conn, "%s@%s: ", name, roomName)
 
@@ -139,29 +143,29 @@ func handleClient(conn net.Conn) {
 				continue
 			}
 
-			namesMu.Lock()
+			clientsMu.Lock()
 			exists := false
-			for _, n := range names {
-				if n == newName {
+			for _, c := range clients {
+				if c.Name == newName {
 					exists = true
 					break
 				}
 			}
-			namesMu.Unlock()
+			clientsMu.Unlock()
 
 			if exists {
 				fmt.Fprintln(conn, "Ce nom existe déjà.")
 				continue
 			}
 
-			namesMu.Lock()
-			for i, n := range names {
-				if n == name {
-					names[i] = newName
+			clientsMu.Lock()
+			for i := range clients {
+				if clients[i].Conn == conn {
+					clients[i].Name = newName
 					break
 				}
 			}
-			namesMu.Unlock()
+			clientsMu.Unlock()
 
 			oldName := name
 			name = newName
@@ -170,11 +174,7 @@ func handleClient(conn net.Conn) {
 
 			LogEvent(oldName + " a changé son pseudo en " + newName)
 
-			room := getRoomOfClient(conn)
-			roomName := "?"
-			if room != nil {
-				roomName = room.Name
-			}
+			roomName := getClientRoom(conn)
 
 			fmt.Fprintf(conn, "\n%s@%s: ", name, roomName)
 
@@ -185,20 +185,11 @@ func handleClient(conn net.Conn) {
 			fmt.Fprintln(conn, "[USERS CONNECTÉS]:")
 			fmt.Fprintln(conn)
 
-			namesMu.Lock()
 			clientsMu.Lock()
-
-			for i, n := range names {
-				room := getRoomOfClient(clients[i])
-				roomName := "?"
-				if room != nil {
-					roomName = room.Name
-				}
-				fmt.Fprintf(conn, "- %s (%s)\n", n, roomName)
+			for _, c := range clients {
+				fmt.Fprintf(conn, "- %s (%s)\n", c.Name, c.Room)
 			}
-
 			clientsMu.Unlock()
-			namesMu.Unlock()
 
 			continue
 		}
@@ -265,33 +256,24 @@ func handleClient(conn net.Conn) {
 			}
 
 			// Vérifier si le salon existe
-			var targetRoom *Room
+			exists := false
 			roomsMu.Lock()
-			for i := range rooms {
-				if rooms[i].Name == roomName {
-					targetRoom = &rooms[i]
+			for _, room := range rooms {
+				if room.Name == roomName {
+					exists = true
 					break
 				}
 			}
 			roomsMu.Unlock()
-			if targetRoom == nil {
+			if !exists {
 				fmt.Fprintln(conn, "Ce salon n'existe pas.")
 				continue
 			}
-			oldRoom := getRoomOfClient(conn)
-			if oldRoom != nil {
-				broadcast(conn, name+" a quitté le salon "+oldRoom.Name)
-				LogEvent(name + " a quitté le salon " + oldRoom.Name)
+			oldRoomName := getClientRoom(conn)
+			broadcast(conn, name+" a quitté le salon "+oldRoomName)
+			LogEvent(name + " a quitté le salon " + oldRoomName)
 
-			}
-
-			// Retirer le client de son salon actuel
-			removeClientFromRoom(conn)
-
-			// Ajouter dans le nouveau salon
-			roomsMu.Lock()
-			targetRoom.Clients = append(targetRoom.Clients, conn)
-			roomsMu.Unlock()
+			setClientRoom(conn, roomName)
 			broadcast(conn, name+" a rejoint le salon "+roomName)
 			LogEvent(name + " a rejoint le salon " + roomName)
 
@@ -301,11 +283,7 @@ func handleClient(conn net.Conn) {
 			continue
 		}
 		if message == "/leave" {
-			// Retirer du salon actuel
-			removeClientFromRoom(conn)
-
-			// Revenir dans "general"
-			addClientToRoom("general", conn)
+			setClientRoom(conn, "general")
 
 			fmt.Fprintln(conn, "Vous êtes revenu dans le salon general.")
 			fmt.Fprintln(conn)
@@ -345,59 +323,42 @@ func handleClient(conn net.Conn) {
 		}
 
 		if message == "/whoami" {
-			room := getRoomOfClient(conn)
-			roomName := "?"
-			if room != nil {
-				roomName = room.Name
-			}
+			roomName := getClientRoom(conn)
 
 			fmt.Fprintf(conn, "Vous êtes %s dans le salon %s.\n", name, roomName)
 			fmt.Fprintln(conn)
 			continue
 		}
 		if message == "/list" {
-			room := getRoomOfClient(conn)
-			if room == nil {
-				fmt.Fprintln(conn, "Erreur : vous n'êtes dans aucun salon.")
-				fmt.Fprintln(conn)
-				continue
-			}
+			roomName := getClientRoom(conn)
 
-			fmt.Fprintf(conn, "[USERS DANS %s]:\n", room.Name)
+			fmt.Fprintf(conn, "[USERS DANS %s]:\n", roomName)
 			fmt.Fprintln(conn)
 
-			roomsMu.Lock()
-			for _, c := range room.Clients {
-				user := getNameByConn(c)
-				fmt.Fprintf(conn, "- %s\n", user)
+			clientsMu.Lock()
+			for _, c := range clients {
+				if c.Room == roomName {
+					fmt.Fprintf(conn, "- %s\n", c.Name)
+				}
 			}
-			roomsMu.Unlock()
+			clientsMu.Unlock()
 
 			fmt.Fprintln(conn)
 			continue
 		}
 		LogEvent(name + " a dit : " + message)
+		broadcast(conn, message)
 
-		broadcast(conn, "["+time.Now().Format("02/01/2006 15:04")+"]["+name+"] "+message)
 	}
 
 	clientsMu.Lock()
 	for i, c := range clients {
-		if c == conn {
+		if c.Conn == conn {
 			clients = append(clients[:i], clients[i+1:]...)
 			break
 		}
 	}
 	clientsMu.Unlock()
-
-	namesMu.Lock()
-	for i, n := range names {
-		if n == name {
-			names = append(names[:i], names[i+1:]...)
-			break
-		}
-	}
-	namesMu.Unlock()
 
 	LogEvent(name + " s'est déconnecté")
 

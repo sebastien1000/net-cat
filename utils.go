@@ -1,22 +1,28 @@
 package main
 
 import (
-    "fmt"
-    "net"
+	"fmt"
+	"net"
+	"time"
 )
 
-// Envoie un message à tous les clients sauf l'expéditeur
 func broadcast(sender net.Conn, message string) {
-    clientsMu.Lock()
-    defer clientsMu.Unlock()
+	senderRoom := getClientRoom(sender)
+	senderName := getNameByConn(sender)
 
-    historyMu.Lock()
-    history = append(history, message)
-    historyMu.Unlock()
+	timestamp := time.Now().Format("2006-01-02 15:04:05")
+	formatted := "[" + timestamp + "][" + senderName + "]:" + message
 
-    for _, c := range clients {
-        if c != sender {
-            fmt.Fprintln(c, message)
-        }
-    }
+	historyMu.Lock()
+	history = append(history, formatted)
+	historyMu.Unlock()
+
+	clientsMu.Lock()
+	defer clientsMu.Unlock()
+
+	for _, c := range clients {
+		if c.Conn != sender && c.Room == senderRoom {
+			fmt.Fprintln(c.Conn, formatted)
+		}
+	}
 }
