@@ -76,18 +76,6 @@ func handleClient(conn net.Conn) {
 
 		break
 	}
-
-	// clientsMu.Lock()
-
-	// clients = append(clients, Client{
-	// 	Conn: conn,
-	// 	Name: name,
-	// 	Room: "general",
-	// })
-
-	// LogEvent(name + " a rejoint le salon general")
-
-	// clientsMu.Unlock()
 	clientsMu.Lock()
 	for i := range clients {
 		if clients[i].Conn == conn {
@@ -96,13 +84,13 @@ func handleClient(conn net.Conn) {
 		}
 	}
 	LogEvent(name + " a rejoint le salon general")
-	clientsMu.Unlock()
+		clientsMu.Unlock()
 
-	historyMu.Lock()
+		historyMu.Lock()
 	for _, msg := range history {
 		fmt.Fprintln(conn, msg)
 	}
-	historyMu.Unlock()
+		historyMu.Unlock()
 
 	broadcast(conn, name+" a rejoint le chat...")
 
