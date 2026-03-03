@@ -1,3 +1,5 @@
+// server.go: structures globales, etat partage et demarrage du serveur TCP.
+// Ce fichier gere les connexions entrantes, la configuration des salons et la journalisation.
 package main
 
 import (
@@ -113,9 +115,9 @@ func setClientRoom(conn net.Conn, roomName string) {
 	clientsMu.Lock()
 	defer clientsMu.Unlock()
 
-	for i := range clients {
-		if clients[i].Conn == conn {
-			clients[i].Room = roomName
+	for _, c := range clients {
+		if c.Conn == conn {
+			c.Room = roomName
 			return
 		}
 	}

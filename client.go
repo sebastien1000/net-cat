@@ -1,3 +1,5 @@
+// client.go: gestion complete d'une session client.
+// Ce fichier lit les commandes/messages d'un client et applique la logique de chat.
 package main
 
 import (
@@ -13,8 +15,7 @@ import (
 // Cette fonction tourne dans sa propre goroutine (lancée depuis startServer).
 func handleClient(conn net.Conn) {
 
-	// ── Affichage du message de bienvenue et du logo ASCII Linux ──
-	// Chaque ligne est envoyée avec un délai de 150ms pour un effet d'animation
+	// ── Affichage du message de bienvenue et du logo ASCII Linux avec un timer de 150ms par ligne ──
 	fmt.Fprintln(conn, "Bienvenue sur TCP-Chat!")
 	time.Sleep(150 * time.Millisecond)
 	fmt.Fprintln(conn, "         _nnnn_")
@@ -59,7 +60,7 @@ func handleClient(conn net.Conn) {
 		nameInput, _ := reader.ReadString('\n')
 		name = strings.TrimSpace(nameInput)
 
-		// Vérification du nom vide AVANT de logger
+		// Vérification du nom vide AVANT de se logger
 		if name == "" {
 			fmt.Fprintln(conn, "Le nom ne peut pas être vide.")
 			continue
@@ -86,6 +87,7 @@ func handleClient(conn net.Conn) {
 
 		break
 	}
+	fmt.Fprintln(conn, conn.RemoteAddr().String())
 
 	// ── Enregistrement du pseudo dans la liste des clients ──
 	// On retrouve le client par sa connexion et on lui assigne son pseudo
@@ -108,52 +110,57 @@ func handleClient(conn net.Conn) {
 	historyMu.Unlock()
 
 	// Annoncer l'arrivée du client aux autres membres du salon
-	broadcast(conn, name+" a rejoint le chat...")
+	
+	broadcast(conn, " a rejoint le chat...")
 
 	// ── Boucle principale de lecture des messages ──
 	for {
+		// retourner RoomName au lieu de GetClientRoom
 		roomName := getClientRoom(conn)
 		fmt.Fprintln(conn)
 		fmt.Fprintf(conn, "%s@%s: ", name, roomName) // Prompt style "pseudo@salon"
 
 		message, err := reader.ReadString('\n')
 		if err != nil {
+			fmt.Fprintln("Le message n'a pas pu être lu." + err)
 			break // Déconnexion brutale ou fermeture de connexion
 		}
+
+		// Supprime les espaces en dehors de la string
 		message = strings.TrimSpace(message)
 
 		if message == "" {
 			continue // Ignorer les messages vides, ne pas broadcaster
 		}
 
-		// /me <action> → message d'action style IRC (ex: "* Alice sourit")
+		// /me <action> : message d'action style IRC (ex: "* Alice sourit")
 		if strings.HasPrefix(message, "/me ") {
 			action := strings.TrimPrefix(message, "/me ")
 			broadcast(conn, "* "+name+" "+action)
 			continue
 		}
 
-		// /quit → déconnexion propre avec notification aux autres
+		// /quit : déconnexion propre avec notification aux autres
 		if message == "/quit" {
-			broadcast(conn, name+" a quitté le chat...")
+			broadcast(conn, " a quitté le chat...")
 			break
 		}
 
-		// /nick <nouveau_nom> → changer de pseudo en cours de session
+		// /nick <nouveau_nom> : changer de pseudo en cours de session
 		if strings.HasPrefix(message, "/nick ") {
 			parts := strings.SplitN(message, " ", 2)
-			if len(parts) < 2 {
+			if len(parts) < 2 
 				fmt.Fprintln(conn, "Usage: /nick NouveauNom")
 				continue
-			}
+			
 			newName := strings.TrimSpace(parts[1])
 
 			if newName == "" {
 				fmt.Fprintln(conn, "Le nom ne peut pas être vide.")
 				continue
 			}
-
-			// Vérifier l'unicité du nouveau pseudo
+			// On en était là Anthony, encore merci
+			// Vérifier que c'est un nouveau pseudo
 			clientsMu.Lock()
 			exists := false
 			for _, c := range clients {

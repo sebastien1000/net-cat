@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-// ─────────────────────────────────────────────
-// TESTS SERVEUR
-// ─────────────────────────────────────────────
+// ─────────────────────
+//     TESTS SERVEUR
+// ─────────────────────
 
 // Vérifie que le serveur démarre et accepte une connexion
 func TestServerStarts(t *testing.T) {
@@ -134,9 +134,9 @@ func TestEmptyMessageNotBroadcast(t *testing.T) {
 	}
 }
 
-// ─────────────────────────────────────────────
-// TESTS CLIENT
-// ─────────────────────────────────────────────
+// ────────────────────────
+//      TESTS CLIENT
+// ────────────────────────
 
 // Vérifie qu'un nom vide est refusé par le serveur
 func TestEmptyNameRefused(t *testing.T) {

@@ -1,3 +1,5 @@
+// utils.go: fonctions utilitaires de diffusion des messages.
+// Ce fichier centralise le broadcast horodate vers les membres d'un meme salon.
 package main
 
 import (
@@ -24,6 +26,7 @@ func broadcast(sender net.Conn, message string) {
 	clientsMu.Lock()
 	defer clientsMu.Unlock()
 
+	//doublon MP
 	for _, c := range clients {
 		if c.Conn != sender && c.Room == senderRoom {
 			fmt.Fprintln(c.Conn, formatted)
