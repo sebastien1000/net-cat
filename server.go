@@ -59,9 +59,8 @@ func LogEvent(msg string) {
 	timestamp := time.Now().Format("02/01/2006 15:04:05")
 	line := "[" + timestamp + "] " + msg
 
-	if verboseMode {
-		fmt.Println(line)
-	}
+	
+	fmt.Println(line)
 
 	if logFileHandle != nil {
 		logFileHandle.WriteString(line + "\n")
@@ -121,6 +120,21 @@ func setClientRoom(conn net.Conn, roomName string) {
 			return
 		}
 	}
+}
+
+
+func GetNumberClient( roomName string) int {
+	clientsMu.Lock()
+	defer clientsMu.Unlock()
+
+	count := 0
+
+	for _, c := range clients {
+		if c.Room == roomName {
+			count++
+		}
+	}
+	return count
 }
 
 // getClientRoom retourne le salon actuel d'un client.

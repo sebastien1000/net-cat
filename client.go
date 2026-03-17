@@ -8,6 +8,7 @@ import (
 	"net"
 	"strings"
 	"time"
+	"os"
 )
 
 // handleClient gère toute la session d'un client connecté :
@@ -53,7 +54,6 @@ func handleClient(conn net.Conn) {
 	reader := bufio.NewReader(conn)
 	var name string
 
-	// ── Boucle de choix du pseudo ──
 	// Répète jusqu'à obtenir un pseudo non vide et non déjà utilisé
 	for {
 		fmt.Fprint(conn, "[ENTER YOUR NAME]: ")
@@ -122,7 +122,7 @@ func handleClient(conn net.Conn) {
 
 		message, err := reader.ReadString('\n')
 		if err != nil {
-			fmt.Fprintln("Le message n'a pas pu être lu." + err)
+			fmt.Fprintln(conn, "Le message n'a pas pu etre lu.", err)
 			break // Déconnexion brutale ou fermeture de connexion
 		}
 
@@ -149,17 +149,18 @@ func handleClient(conn net.Conn) {
 		// /nick <nouveau_nom> : changer de pseudo en cours de session
 		if strings.HasPrefix(message, "/nick ") {
 			parts := strings.SplitN(message, " ", 2)
-			if len(parts) < 2 
+			if len(parts) < 2 {
 				fmt.Fprintln(conn, "Usage: /nick NouveauNom")
 				continue
-			
+			}
+
 			newName := strings.TrimSpace(parts[1])
 
 			if newName == "" {
 				fmt.Fprintln(conn, "Le nom ne peut pas être vide.")
 				continue
 			}
-			// On en était là Anthony, encore merci
+			
 			// Vérifier que c'est un nouveau pseudo
 			clientsMu.Lock()
 			exists := false
@@ -178,6 +179,7 @@ func handleClient(conn net.Conn) {
 
 			// Mettre à jour le pseudo dans la liste des clients
 			clientsMu.Lock()
+			// on a deja une fonction qui mermets de le faire (autant l'appler)
 			for i := range clients {
 				if clients[i].Conn == conn {
 					clients[i].Name = newName
@@ -187,7 +189,9 @@ func handleClient(conn net.Conn) {
 			clientsMu.Unlock()
 
 			oldName := name
-			name = newName // Mise à jour de la variable locale
+			name = newName // Mise a jour de la variable locale
+
+			fmt.Fprintf(conn, "Votre nom est d\u00e9sormais %s\n", newName)
 
 			broadcast(conn, oldName+" s'appelle maintenant "+newName)
 			LogEvent(oldName + " a changé son pseudo en " + newName)
@@ -198,7 +202,7 @@ func handleClient(conn net.Conn) {
 			continue
 		}
 
-		// /users → liste tous les clients connectés avec leur salon actuel
+		// /users : liste tous les clients connectés avec leur salon actuel
 		if message == "/users" {
 			fmt.Fprintln(conn, "[USERS CONNECTÉS]:")
 			fmt.Fprintln(conn)
@@ -210,7 +214,7 @@ func handleClient(conn net.Conn) {
 			continue
 		}
 
-		// /rooms → liste tous les salons disponibles sur le serveur
+		// /rooms : liste tous les salons disponibles sur le serveur
 		if message == "/rooms" {
 			fmt.Fprintln(conn, "[SALONS DISPONIBLES]:")
 			fmt.Fprintln(conn)
@@ -222,7 +226,7 @@ func handleClient(conn net.Conn) {
 			continue
 		}
 
-		// /create <nom> → créer un nouveau salon de discussion
+		// /create <nom> : créer un nouveau salon de discussion
 		if strings.HasPrefix(message, "/create ") {
 			parts := strings.SplitN(message, " ", 2)
 			if len(parts) < 2 {
@@ -254,10 +258,13 @@ func handleClient(conn net.Conn) {
 
 			fmt.Fprintln(conn, "Salon créé :", roomName)
 			fmt.Fprintln(conn)
+			// call logEvent
+			LogEvent(name + " a créé la room " + roomName)
+
 			continue
 		}
 
-		// /join <nom> → rejoindre un salon existant
+		// /join <nom> : rejoindre un salon existant
 		if strings.HasPrefix(message, "/join ") {
 			parts := strings.SplitN(message, " ", 2)
 			if len(parts) < 2 {
@@ -288,11 +295,12 @@ func handleClient(conn net.Conn) {
 
 			// Notifier l'ancien salon du départ, puis rejoindre le nouveau
 			oldRoomName := getClientRoom(conn)
-			broadcast(conn, name+" a quitté le salon "+oldRoomName)
+			broadcast(conn, " a quitté le salon "+oldRoomName)
 			LogEvent(name + " a quitté le salon " + oldRoomName)
 
+			// func serv.go l.112
 			setClientRoom(conn, roomName)
-			broadcast(conn, name+" a rejoint le salon "+roomName)
+			broadcast(conn, " a rejoint le salon "+roomName)
 			LogEvent(name + " a rejoint le salon " + roomName)
 
 			fmt.Fprintln(conn, "Vous avez rejoint le salon :", roomName)
@@ -300,44 +308,42 @@ func handleClient(conn net.Conn) {
 			continue
 		}
 
-		// /leave → retourner dans le salon "general" depuis n'importe quel salon
+		// /leave : retourner dans le salon "general" depuis n'importe quel salon
 		if message == "/leave" {
 			setClientRoom(conn, "general")
 			fmt.Fprintln(conn, "Vous êtes revenu dans le salon general.")
 			fmt.Fprintln(conn)
+
+			broadcast(conn, " est parti dans le salon general ")
+			LogEvent(name + " est parti dans le salon general ")
 			continue
 		}
 
-		// /help → afficher toutes les commandes disponibles
+		// /help : afficher toutes les commandes disponibles
 		if message == "/help" {
-			fmt.Fprintln(conn, "╔══════════════════════════════════════════╗")
-			fmt.Fprintln(conn, "║         COMMANDES DISPONIBLES            ║")
-			fmt.Fprintln(conn, "╠══════════════════════════════════════════╣")
-			fmt.Fprintln(conn, "║ MESSAGES                                 ║")
-			fmt.Fprintln(conn, "║  /me <action>       - Message d'action   ║")
-			fmt.Fprintln(conn, "║  /msg <user> <msg>  - Message privé      ║")
-			fmt.Fprintln(conn, "║  /quit              - Quitter le chat    ║")
-			fmt.Fprintln(conn, "╠══════════════════════════════════════════╣")
-			fmt.Fprintln(conn, "║ UTILISATEURS                             ║")
-			fmt.Fprintln(conn, "║  /users             - Tous les connectés ║")
-			fmt.Fprintln(conn, "║  /nick <nouveau>    - Changer de pseudo  ║")
-			fmt.Fprintln(conn, "║  /whoami            - Qui suis-je ?      ║")
-			fmt.Fprintln(conn, "╠══════════════════════════════════════════╣")
-			fmt.Fprintln(conn, "║ SALONS                                   ║")
-			fmt.Fprintln(conn, "║  /rooms             - Lister les salons  ║")
-			fmt.Fprintln(conn, "║  /create <nom>      - Créer un salon     ║")
-			fmt.Fprintln(conn, "║  /join <nom>        - Rejoindre un salon ║")
-			fmt.Fprintln(conn, "║  /leave             - Retour au general  ║")
-			fmt.Fprintln(conn, "║  /list              - Users du salon     ║")
-			fmt.Fprintln(conn, "╚══════════════════════════════════════════╝")
+				
+			// 1. Ouvrir le fichier
+			// err : On ne trouve pas le fichier
+			file, _ := os.Open("help.txt")
+			defer file.Close()
+
+			// 2. Créer un scanner pour lire ligne par ligne
+			scanner := bufio.NewScanner(file)
+
+			// 3. Parcourir chaque ligne
+			for scanner.Scan() {
+				ligne := scanner.Text()
+				fmt.Fprintln(conn,ligne)
+			}
+			// err Scanner si le fichier n'est pas lisible
 			continue
 		}
 
 		// /msg <user> <message> → message privé (MP) à un utilisateur spécifique
-		if strings.HasPrefix(message, "/msg ") {
+		if strings.HasPrefix(message, "/msg ") || strings.HasPrefix(message, "/mp ") {
 			parts := strings.SplitN(message, " ", 3)
 			if len(parts) < 3 {
-				fmt.Fprintln(conn, "Usage: /msg <user> <message>")
+				fmt.Fprintln(conn, "Usage: /mp <user> <message>")
 				continue
 			}
 			target := parts[1]
@@ -349,24 +355,23 @@ func handleClient(conn net.Conn) {
 				continue
 			}
 
-			// Afficher le MP chez le destinataire et confirmer à l'expéditeur
-			fmt.Fprintln(targetConn, "[MP de "+name+"] "+privateMsg)
-			fmt.Fprintln(conn, "[MP à "+target+"] "+privateMsg)
-			continue
-		}
-
-		// /whoami → afficher son propre pseudo et le salon actuel
-		if message == "/whoami" {
-			roomName := getClientRoom(conn)
-			fmt.Fprintf(conn, "Vous êtes %s dans le salon %s.\n", name, roomName)
-			fmt.Fprintln(conn)
+			// MP prive: destinataire + confirmation locale uniquement.
+			timestamp := time.Now().Format("2006-01-02 15:04:05")
+			fmt.Fprintf(targetConn, "[%s] MP DE [%s]  : %s\n", timestamp, name, privateMsg)
+			fmt.Fprintf(conn, "[%s] MP A [%s]  : %s\n", timestamp, target, privateMsg)
 			continue
 		}
 
 		// /list → liste uniquement les utilisateurs présents dans le salon actuel
 		if message == "/list" {
 			roomName := getClientRoom(conn)
-			fmt.Fprintf(conn, "[USERS DANS %s]:\n", roomName)
+			count := GetNumberClient(roomName)
+			if count == 1 {
+				fmt.Fprintln(conn,"[Vous êtes seul connecté %s]:\n", roomName)
+			} else {
+				fmt.Fprintf(conn, "[USERS DANS %s]:\n", roomName)
+			}
+
 			fmt.Fprintln(conn)
 			clientsMu.Lock()
 			for _, c := range clients {
@@ -379,7 +384,7 @@ func handleClient(conn net.Conn) {
 			continue
 		}
 
-		// Message normal → diffusion horodatée à tous les clients du même salon
+		// Message normal : diffusion horodatée à tous les clients du même salon
 		LogEvent(name + " a dit : " + message)
 		broadcast(conn, message)
 	}
