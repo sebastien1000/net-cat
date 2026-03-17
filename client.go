@@ -6,50 +6,45 @@ import (
 	"bufio"
 	"fmt"
 	"net"
+	"os"
 	"strings"
 	"time"
-	"os"
 )
+
+// sendWelcome lit welcome_linux.txt et envoie chaque ligne avec 150 ms d'écart.
+
+func sendWelcome(conn net.Conn) error {
+	file, err := os.Open("welcome_linux.txt")
+	if err != nil {
+		return fmt.Errorf("Impossible d'ouvrir welcome_linux.txt: %w", err)
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		fmt.Fprintln(conn, scanner.Text())
+		time.Sleep(150 * time.Millisecond)
+	}
+
+	if err := scanner.Err(); err != nil {
+		return fmt.Errorf("Erreur de lecture du fichier: %w", err)
+	}
+
+	return nil
+}
 
 // handleClient gère toute la session d'un client connecté :
 // affichage du logo, choix du pseudo, réception et traitement des messages.
 // Cette fonction tourne dans sa propre goroutine (lancée depuis startServer).
 func handleClient(conn net.Conn) {
+	defer conn.Close()
 
-	// ── Affichage du message de bienvenue et du logo ASCII Linux avec un timer de 150ms par ligne ──
-	fmt.Fprintln(conn, "Bienvenue sur TCP-Chat!")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "         _nnnn_")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "        dGGGGMMb")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "       @p~qp~~qMb")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "       M|@||@) M|")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "       @,----.JM|")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "      JS^\\__/  qKL")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "     dZP        qKRb")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "    dZP          qKKb")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "   fZP            SMMb")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "   HZM            MMMM")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "   FqM            MMMM")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, " __| \".        |\\dS\"qML")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, " |    `.       | `' \\Zq")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "_)      \\.___.,|     .'")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "\\____   )MMMMMP|   .'")
-	time.Sleep(150 * time.Millisecond)
-	fmt.Fprintln(conn, "     `-'       `--'")
+	err := sendWelcome(conn)
+	if err != nil {
+		fmt.Fprintln(conn, "Erreur lors de l'affichage du message de bienvenue.")
+		fmt.Println(err)
+		return
+	}
 
 	reader := bufio.NewReader(conn)
 	var name string
@@ -87,10 +82,10 @@ func handleClient(conn net.Conn) {
 
 		break
 	}
+
 	fmt.Fprintln(conn, conn.RemoteAddr().String())
 
 	// ── Enregistrement du pseudo dans la liste des clients ──
-	// On retrouve le client par sa connexion et on lui assigne son pseudo
 	clientsMu.Lock()
 	for i := range clients {
 		if clients[i].Conn == conn {
@@ -102,7 +97,6 @@ func handleClient(conn net.Conn) {
 	clientsMu.Unlock()
 
 	// ── Envoi de l'historique des messages au nouveau client ──
-	// Le nouveau client reçoit tous les messages passés dès sa connexion
 	historyMu.Lock()
 	for _, msg := range history {
 		fmt.Fprintln(conn, msg)
@@ -110,43 +104,40 @@ func handleClient(conn net.Conn) {
 	historyMu.Unlock()
 
 	// Annoncer l'arrivée du client aux autres membres du salon
-	
 	broadcast(conn, " a rejoint le chat...")
 
 	// ── Boucle principale de lecture des messages ──
 	for {
-		// retourner RoomName au lieu de GetClientRoom
 		roomName := getClientRoom(conn)
 		fmt.Fprintln(conn)
-		fmt.Fprintf(conn, "%s@%s: ", name, roomName) // Prompt style "pseudo@salon"
+		fmt.Fprintf(conn, "%s@%s: ", name, roomName)
 
 		message, err := reader.ReadString('\n')
 		if err != nil {
 			fmt.Fprintln(conn, "Le message n'a pas pu etre lu.", err)
-			break // Déconnexion brutale ou fermeture de connexion
+			break
 		}
 
-		// Supprime les espaces en dehors de la string
 		message = strings.TrimSpace(message)
 
 		if message == "" {
-			continue // Ignorer les messages vides, ne pas broadcaster
+			continue
 		}
 
-		// /me <action> : message d'action style IRC (ex: "* Alice sourit")
+		// /me <action>
 		if strings.HasPrefix(message, "/me ") {
 			action := strings.TrimPrefix(message, "/me ")
 			broadcast(conn, "* "+name+" "+action)
 			continue
 		}
 
-		// /quit : déconnexion propre avec notification aux autres
+		// /quit
 		if message == "/quit" {
 			broadcast(conn, " a quitté le chat...")
 			break
 		}
 
-		// /nick <nouveau_nom> : changer de pseudo en cours de session
+		// /nick <nouveau_nom>
 		if strings.HasPrefix(message, "/nick ") {
 			parts := strings.SplitN(message, " ", 2)
 			if len(parts) < 2 {
@@ -160,8 +151,7 @@ func handleClient(conn net.Conn) {
 				fmt.Fprintln(conn, "Le nom ne peut pas être vide.")
 				continue
 			}
-			
-			// Vérifier que c'est un nouveau pseudo
+
 			clientsMu.Lock()
 			exists := false
 			for _, c := range clients {
@@ -177,9 +167,7 @@ func handleClient(conn net.Conn) {
 				continue
 			}
 
-			// Mettre à jour le pseudo dans la liste des clients
 			clientsMu.Lock()
-			// on a deja une fonction qui mermets de le faire (autant l'appler)
 			for i := range clients {
 				if clients[i].Conn == conn {
 					clients[i].Name = newName
@@ -189,20 +177,19 @@ func handleClient(conn net.Conn) {
 			clientsMu.Unlock()
 
 			oldName := name
-			name = newName // Mise a jour de la variable locale
+			name = newName
 
-			fmt.Fprintf(conn, "Votre nom est d\u00e9sormais %s\n", newName)
+			fmt.Fprintf(conn, "Votre nom est désormais %s\n", newName)
 
 			broadcast(conn, oldName+" s'appelle maintenant "+newName)
 			LogEvent(oldName + " a changé son pseudo en " + newName)
 
-			// Rafraîchir le prompt avec le nouveau pseudo
 			roomName := getClientRoom(conn)
 			fmt.Fprintf(conn, "\n%s@%s: ", name, roomName)
 			continue
 		}
 
-		// /users : liste tous les clients connectés avec leur salon actuel
+		// /users
 		if message == "/users" {
 			fmt.Fprintln(conn, "[USERS CONNECTÉS]:")
 			fmt.Fprintln(conn)
@@ -214,7 +201,7 @@ func handleClient(conn net.Conn) {
 			continue
 		}
 
-		// /rooms : liste tous les salons disponibles sur le serveur
+		// /rooms
 		if message == "/rooms" {
 			fmt.Fprintln(conn, "[SALONS DISPONIBLES]:")
 			fmt.Fprintln(conn)
@@ -226,7 +213,7 @@ func handleClient(conn net.Conn) {
 			continue
 		}
 
-		// /create <nom> : créer un nouveau salon de discussion
+		// /create <nom>
 		if strings.HasPrefix(message, "/create ") {
 			parts := strings.SplitN(message, " ", 2)
 			if len(parts) < 2 {
@@ -239,7 +226,6 @@ func handleClient(conn net.Conn) {
 				continue
 			}
 
-			// Vérification avec mutex pour éviter les race conditions
 			roomsMu.Lock()
 			exists := false
 			for _, room := range rooms {
@@ -258,13 +244,12 @@ func handleClient(conn net.Conn) {
 
 			fmt.Fprintln(conn, "Salon créé :", roomName)
 			fmt.Fprintln(conn)
-			// call logEvent
 			LogEvent(name + " a créé la room " + roomName)
 
 			continue
 		}
 
-		// /join <nom> : rejoindre un salon existant
+		// /join <nom>
 		if strings.HasPrefix(message, "/join ") {
 			parts := strings.SplitN(message, " ", 2)
 			if len(parts) < 2 {
@@ -277,7 +262,6 @@ func handleClient(conn net.Conn) {
 				continue
 			}
 
-			// Vérifier que le salon cible existe
 			roomsMu.Lock()
 			exists := false
 			for _, room := range rooms {
@@ -293,12 +277,10 @@ func handleClient(conn net.Conn) {
 				continue
 			}
 
-			// Notifier l'ancien salon du départ, puis rejoindre le nouveau
 			oldRoomName := getClientRoom(conn)
 			broadcast(conn, " a quitté le salon "+oldRoomName)
 			LogEvent(name + " a quitté le salon " + oldRoomName)
 
-			// func serv.go l.112
 			setClientRoom(conn, roomName)
 			broadcast(conn, " a rejoint le salon "+roomName)
 			LogEvent(name + " a rejoint le salon " + roomName)
@@ -308,7 +290,7 @@ func handleClient(conn net.Conn) {
 			continue
 		}
 
-		// /leave : retourner dans le salon "general" depuis n'importe quel salon
+		// /leave
 		if message == "/leave" {
 			setClientRoom(conn, "general")
 			fmt.Fprintln(conn, "Vous êtes revenu dans le salon general.")
@@ -319,27 +301,28 @@ func handleClient(conn net.Conn) {
 			continue
 		}
 
-		// /help : afficher toutes les commandes disponibles
+		// /help
 		if message == "/help" {
-				
-			// 1. Ouvrir le fichier
-			// err : On ne trouve pas le fichier
-			file, _ := os.Open("help.txt")
-			defer file.Close()
+			file, err := os.Open("help.txt")
+			if err != nil {
+				fmt.Fprintln(conn, "Impossible d'ouvrir help.txt")
+				continue
+			}
 
-			// 2. Créer un scanner pour lire ligne par ligne
 			scanner := bufio.NewScanner(file)
-
-			// 3. Parcourir chaque ligne
 			for scanner.Scan() {
 				ligne := scanner.Text()
-				fmt.Fprintln(conn,ligne)
+				fmt.Fprintln(conn, ligne)
 			}
-			// err Scanner si le fichier n'est pas lisible
+			file.Close()
+
+			if err := scanner.Err(); err != nil {
+				fmt.Fprintln(conn, "Erreur de lecture de help.txt")
+			}
 			continue
 		}
 
-		// /msg <user> <message> → message privé (MP) à un utilisateur spécifique
+		// /msg ou /mp
 		if strings.HasPrefix(message, "/msg ") || strings.HasPrefix(message, "/mp ") {
 			parts := strings.SplitN(message, " ", 3)
 			if len(parts) < 3 {
@@ -355,19 +338,18 @@ func handleClient(conn net.Conn) {
 				continue
 			}
 
-			// MP prive: destinataire + confirmation locale uniquement.
 			timestamp := time.Now().Format("2006-01-02 15:04:05")
 			fmt.Fprintf(targetConn, "[%s] MP DE [%s]  : %s\n", timestamp, name, privateMsg)
 			fmt.Fprintf(conn, "[%s] MP A [%s]  : %s\n", timestamp, target, privateMsg)
 			continue
 		}
 
-		// /list → liste uniquement les utilisateurs présents dans le salon actuel
+		// /list
 		if message == "/list" {
 			roomName := getClientRoom(conn)
 			count := GetNumberClient(roomName)
 			if count == 1 {
-				fmt.Fprintln(conn,"[Vous êtes seul connecté %s]:\n", roomName)
+				fmt.Fprintf(conn, "[Vous êtes seul connecté dans %s]:\n", roomName)
 			} else {
 				fmt.Fprintf(conn, "[USERS DANS %s]:\n", roomName)
 			}
@@ -384,13 +366,12 @@ func handleClient(conn net.Conn) {
 			continue
 		}
 
-		// Message normal : diffusion horodatée à tous les clients du même salon
+		// Message normal
 		LogEvent(name + " a dit : " + message)
 		broadcast(conn, message)
 	}
 
 	// ── Nettoyage à la déconnexion ──
-	// Retirer le client de la liste globale pour libérer la place
 	clientsMu.Lock()
 	for i, c := range clients {
 		if c.Conn == conn {
@@ -401,5 +382,4 @@ func handleClient(conn net.Conn) {
 	clientsMu.Unlock()
 
 	LogEvent(name + " s'est déconnecté")
-	conn.Close()
 }
