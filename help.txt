@@ -1,0 +1,19 @@
+╔══════════════════════════════════════════╗
+║         COMMANDES DISPONIBLES            ║
+╠══════════════════════════════════════════╣
+║ MESSAGES                                 ║
+║  /me <action>       - Message d'action   ║
+║  /msg <user> <msg>  - Message privé      ║
+║  /quit              - Quitter le chat    ║
+╠══════════════════════════════════════════╣
+║ UTILISATEURS                             ║
+║  /users             - Tous les connectés ║
+║  /nick <nouveau>    - Changer de pseudo  ║
+╠══════════════════════════════════════════╣
+║ SALONS                                   ║
+║  /rooms             - Lister les salons  ║
+║  /create <nom>      - Créer un salon     ║
+║  /join <nom>        - Rejoindre un salon ║
+║  /leave             - Retour au general  ║
+║  /list              - Users du salon     ║
+╚══════════════════════════════════════════╝
