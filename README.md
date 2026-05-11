@@ -33,7 +33,7 @@ _)      \.___.,|     .'
 ## Installation
 
 ```bash
-git clone https://zone01normandie.org/git/sebeck/net-cat.git
+git clone https://github.com/sebastien1000/net-cat.git
 cd net-cat
 ```
 
@@ -116,5 +116,7 @@ net-cat/
 ---
 
 ## Auteur
+
+Dépôt GitHub : https://github.com/sebastien1000/net-cat
 
 Projet réalisé dans le cadre de la formation [Zone01 Normandie](https://zone01normandie.org).

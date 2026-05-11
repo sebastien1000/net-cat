@@ -8,6 +8,20 @@ import (
 	"time"
 )
 
+func resetTestState() {
+	clientsMu.Lock()
+	clients = nil
+	clientsMu.Unlock()
+
+	historyMu.Lock()
+	history = nil
+	historyMu.Unlock()
+
+	roomsMu.Lock()
+	rooms = nil
+	roomsMu.Unlock()
+}
+
 // ─────────────────────
 //     TESTS SERVEUR
 // ─────────────────────
@@ -191,5 +205,132 @@ func TestDuplicateNameRefused(t *testing.T) {
 
 	if !strings.Contains(response, "existe") && !strings.Contains(response, "exist") {
 		t.Error("Le serveur aurait dû refuser le nom en doublon, reçu :", response)
+	}
+}
+
+func TestSetClientRoomUpdatesExistingClient(t *testing.T) {
+	resetTestState()
+
+	connA, connB := net.Pipe()
+	defer connA.Close()
+	defer connB.Close()
+
+	clients = []Client{{Conn: connA, Name: "alice", Room: "general"}}
+
+	setClientRoom(connA, "golang")
+
+	if room := getClientRoom(connA); room != "golang" {
+		t.Fatalf("salon attendu %q, obtenu %q", "golang", room)
+	}
+}
+
+func TestGetNumberClientCountsPerRoom(t *testing.T) {
+	resetTestState()
+
+	conn1, peer1 := net.Pipe()
+	conn2, peer2 := net.Pipe()
+	conn3, peer3 := net.Pipe()
+	defer conn1.Close()
+	defer peer1.Close()
+	defer conn2.Close()
+	defer peer2.Close()
+	defer conn3.Close()
+	defer peer3.Close()
+
+	clients = []Client{
+		{Conn: conn1, Name: "alice", Room: "general"},
+		{Conn: conn2, Name: "bob", Room: "general"},
+		{Conn: conn3, Name: "carol", Room: "games"},
+	}
+
+	if got := GetNumberClient("general"); got != 2 {
+		t.Fatalf("nombre attendu pour general: 2, obtenu %d", got)
+	}
+
+	if got := GetNumberClient("games"); got != 1 {
+		t.Fatalf("nombre attendu pour games: 1, obtenu %d", got)
+	}
+}
+
+func TestGetConnAndNameByClientIdentity(t *testing.T) {
+	resetTestState()
+
+	conn1, peer1 := net.Pipe()
+	conn2, peer2 := net.Pipe()
+	defer conn1.Close()
+	defer peer1.Close()
+	defer conn2.Close()
+	defer peer2.Close()
+
+	clients = []Client{
+		{Conn: conn1, Name: "alice", Room: "general"},
+		{Conn: conn2, Name: "bob", Room: "games"},
+	}
+
+	if got := getConnByName("bob"); got != conn2 {
+		t.Fatal("getConnByName n'a pas retourné la bonne connexion")
+	}
+
+	if got := getNameByConn(conn1); got != "alice" {
+		t.Fatalf("nom attendu %q, obtenu %q", "alice", got)
+	}
+}
+
+func TestBroadcastSendsOnlyToClientsInSameRoom(t *testing.T) {
+	resetTestState()
+
+	sender, senderPeer := net.Pipe()
+	receiver, receiverPeer := net.Pipe()
+	otherRoom, otherRoomPeer := net.Pipe()
+	defer sender.Close()
+	defer senderPeer.Close()
+	defer receiver.Close()
+	defer receiverPeer.Close()
+	defer otherRoom.Close()
+	defer otherRoomPeer.Close()
+
+	clients = []Client{
+		{Conn: sender, Name: "alice", Room: "general"},
+		{Conn: receiver, Name: "bob", Room: "general"},
+		{Conn: otherRoom, Name: "carol", Room: "games"},
+	}
+
+	receivedSameRoom := make(chan string, 1)
+	receivedOtherRoom := make(chan string, 1)
+
+	go func() {
+		buf := make([]byte, 256)
+		receiverPeer.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+		n, err := receiverPeer.Read(buf)
+		if err != nil {
+			receivedSameRoom <- ""
+			return
+		}
+		receivedSameRoom <- string(buf[:n])
+	}()
+
+	go func() {
+		buf := make([]byte, 256)
+		otherRoomPeer.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+		n, err := otherRoomPeer.Read(buf)
+		if err != nil {
+			receivedOtherRoom <- ""
+			return
+		}
+		receivedOtherRoom <- string(buf[:n])
+	}()
+
+	broadcast(sender, "hello team")
+
+	if got := <-receivedSameRoom; !strings.Contains(got, "[alice]:hello team") {
+		t.Fatalf("le client du meme salon n'a pas reçu le bon message: %q", got)
+	}
+
+	if got := <-receivedOtherRoom; got != "" {
+		t.Fatalf("un client d'un autre salon ne doit rien recevoir, obtenu %q", got)
+	}
+
+	if len(history) != 1 || !strings.Contains(history[0], "[alice]:hello team") {
+		t.Fatalf("historique inattendu après broadcast: %#v", history)
 	}
 }

@@ -114,9 +114,9 @@ func setClientRoom(conn net.Conn, roomName string) {
 	clientsMu.Lock()
 	defer clientsMu.Unlock()
 
-	for _, c := range clients {
-		if c.Conn == conn {
-			c.Room = roomName
+	for i := range clients {
+		if clients[i].Conn == conn {
+			clients[i].Room = roomName
 			return
 		}
 	}
